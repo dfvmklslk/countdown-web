@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>倒计时</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #1a1a2e;
+    color: #eee;
+  }
+  .card {
+    text-align: center;
+    background: #16213e;
+    border-radius: 16px;
+    padding: 40px 48px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, .4);
+    width: min(92vw, 420px);
+  }
+  h1 { font-size: 20px; font-weight: 600; margin-bottom: 24px; color: #e94560; }
+  #display {
+    font-size: 72px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+  }
+  #status { font-size: 14px; color: #8d99ae; margin-bottom: 24px; height: 20px; }
+  .setting { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 24px; }
+  .setting label { font-size: 14px; color: #8d99ae; }
+  .setting input {
+    width: 90px;
+    padding: 8px 10px;
+    font-size: 16px;
+    text-align: center;
+    border: 1px solid #0f3460;
+    border-radius: 8px;
+    background: #0f3460;
+    color: #eee;
+    outline: none;
+  }
+  .setting input:focus { border-color: #e94560; }
+  .buttons { display: flex; gap: 12px; justify-content: center; }
+  button {
+    padding: 10px 22px;
+    font-size: 15px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    color: #fff;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  #startBtn { background: #e94560; }
+  #pauseBtn { background: #f0a500; }
+  #resetBtn { background: #533483; }
+  .progress {
+    height: 6px;
+    background: #0f3460;
+    border-radius: 3px;
+    margin-top: 24px;
+    overflow: hidden;
+  }
+  #bar { height: 100%; width: 100%; background: #e94560; transition: width .3s linear; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>⏱ 倒计时</h1>
+  <div id="display">25:00</div>
+  <div id="status">设置分钟数，点击开始</div>
+  <div class="setting">
+    <label for="minutes">分钟数：</label>
+    <input type="number" id="minutes" min="1" max="999" value="25">
+  </div>
+  <div class="buttons">
+    <button id="startBtn">开始</button>
+    <button id="pauseBtn" disabled>暂停</button>
+    <button id="resetBtn">重置</button>
+  </div>
+  <div class="progress"><div id="bar"></div></div>
+</div>
+<script>
+  const display = document.getElementById('display');
+  const statusEl = document.getElementById('status');
+  const minutesInput = document.getElementById('minutes');
+  const startBtn = document.getElementById('startBtn');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const bar = document.getElementById('bar');
+
+  let totalSeconds = 25 * 60;
+  let remaining = totalSeconds;
+  let timer = null;
+  let running = false;
+
+  function fmt(s) {
+    const m = Math.floor(s / 60);
+    const sec = s % 60;
+    return String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+  }
+
+  function render() {
+    display.textContent = fmt(remaining);
+    bar.style.width = (totalSeconds > 0 ? (remaining / totalSeconds) * 100 : 0) + '%';
+  }
+
+  function setStatus(text) { statusEl.textContent = text; }
+
+  function applyMinutes() {
+    const v = parseInt(minutesInput.value, 10);
+    if (isNaN(v) || v < 1) {
+      alert('请输入 1–999 之间的分钟数');
+      return false;
+    }
+    totalSeconds = v * 60;
+    remaining = totalSeconds;
+    render();
+    return true;
+  }
+
+  function tick() {
+    if (remaining <= 0) {
+      stopTimer();
+      setStatus('时间到！');
+      startBtn.disabled = true;
+      pauseBtn.disabled = true;
+      return;
+    }
+    remaining--;
+    render();
+    if (remaining === 0) {
+      stopTimer();
+      setStatus('时间到！');
+      startBtn.disabled = true;
+      pauseBtn.disabled = true;
+    }
+  }
+
+  function stopTimer() {
+    clearInterval(timer);
+    timer = null;
+    running = false;
+  }
+
+  startBtn.addEventListener('click', () => {
+    if (running) return;
+    if (timer === null && remaining === totalSeconds) {
+      if (!applyMinutes()) return;
+    }
+    if (remaining <= 0) {
+      if (!applyMinutes()) return;
+    }
+    timer = setInterval(tick, 1000);
+    running = true;
+    startBtn.disabled = true;
+    pauseBtn.disabled = false;
+    minutesInput.disabled = true;
+    setStatus('倒计时进行中…');
+  });
+
+  pauseBtn.addEventListener('click', () => {
+    if (!running) return;
+    stopTimer();
+    startBtn.disabled = false;
+    pauseBtn.disabled = true;
+    setStatus('已暂停，点击开始继续');
+  });
+
+  resetBtn.addEventListener('click', () => {
+    stopTimer();
+    if (!applyMinutes()) {
+      totalSeconds = 25 * 60;
+      remaining = totalSeconds;
+    }
+    render();
+    startBtn.disabled = false;
+    pauseBtn.disabled = true;
+    minutesInput.disabled = false;
+    setStatus('已重置，设置分钟数，点击开始');
+  });
+
+  minutesInput.addEventListener('change', () => {
+    if (!running && timer === null) applyMinutes();
+  });
+
+  render();
+</script>
+</body>
+</html>
